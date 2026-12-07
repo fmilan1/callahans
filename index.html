@@ -548,6 +548,7 @@
             loginWithGoogle,
             logoutUser,
             onAuthStateChanged,
+            getRedirectResult,
             getUserCallahansRef,
             addDoc,
             updateDoc,
@@ -615,7 +616,19 @@
         }
 
         // --- Hitelesítés figyelése a ./firebase.js modulon keresztül ---
-        function initAuth() {
+        async function initAuth() {
+            // iOS standalone PWA redirect eredményének feldolgozása
+            try {
+                const result = await getRedirectResult(auth);
+                if (result?.user) {
+                    showToast('Sikeres Google bejelentkezés!', 'success');
+                }
+            } catch (err) {
+                if (err?.code !== 'auth/no-auth-event') {
+                    console.error('Redirect bejelentkezési hiba:', err);
+                }
+            }
+
             try {
                 onAuthStateChanged(auth, (user) => {
                     currentUser = user;
