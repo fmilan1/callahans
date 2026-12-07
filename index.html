@@ -1,0 +1,1526 @@
+<!DOCTYPE html>
+<html lang="hu" class="scroll-smooth">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Callahan Napló | Ultimate Frisbee Statisztika</title>
+    <!-- Tailwind CSS betöltése -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome ikonok -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    <script>
+        // Tailwind sötét mód konfiguráció és azonnali témabeállítás villanás nélkül
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        };
+
+        (function initThemeEarly() {
+            try {
+                const savedTheme = localStorage.getItem('callahan_theme');
+                const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+                if (savedTheme === 'dark' || (!savedTheme && prefersDark)) {
+                    document.documentElement.classList.add('dark');
+                }
+            } catch (err) {
+                console.error('Téma inicializálási hiba:', err);
+            }
+        })();
+    </script>
+</head>
+
+<body
+    class="bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans antialiased min-h-screen flex flex-col selection:bg-emerald-500 selection:text-white transition-colors duration-200">
+
+    <!-- Fejléc / Navigáció -->
+    <header
+        class="bg-gradient-to-r from-slate-900 via-slate-800 to-emerald-950 dark:from-slate-950 dark:via-slate-900 dark:to-emerald-950 text-white shadow-lg sticky top-0 z-30 border-b border-slate-700/50">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-wrap items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <!-- Frizbi SVG Logó -->
+                <div
+                    class="w-11 h-11 rounded-2xl bg-gradient-to-br from-emerald-400 to-cyan-500 flex items-center justify-center shadow-md shadow-emerald-500/20 text-slate-900 shrink-0">
+                    <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <ellipse cx="12" cy="12" rx="10" ry="4.5" transform="rotate(-18 12 12)" />
+                        <ellipse cx="12" cy="11.5" rx="6" ry="2.2" transform="rotate(-18 12 11.5)" />
+                        <path d="M4 17c2 1.5 5 2 8 1" stroke-dasharray="2 2" />
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight flex items-center gap-2">
+                        Callahan Napló
+                        <span
+                            class="text-xs font-semibold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded-full">Ultimate</span>
+                    </h1>
+                    <div class="flex items-center gap-2.5 text-xs sm:text-sm text-slate-300">
+                        <span>Endzone elkapások, amik megváltoztatják a meccset</span>
+                        <!-- Szinkronizációs állapotjelző (bejelentkezve látható) -->
+                        <span id="syncStatusBadge"
+                            class="hidden inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-800/90 border border-slate-600/60 text-emerald-300">
+                            <span id="syncStatusDot" class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                            <span id="syncStatusText">Szinkronizálva</span>
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Jobb oldali vezérlők: Sötét mód, Export/Import és Felhasználói profil -->
+            <div class="flex flex-wrap items-center gap-2">
+                <!-- Sötét mód váltó -->
+                <button type="button" onclick="toggleDarkMode()" id="themeToggleBtn" title="Téma váltása"
+                    class="px-3 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-200 text-xs sm:text-sm font-medium border border-slate-600/60 transition flex items-center gap-1.5 cursor-pointer">
+                    <i id="themeIcon" class="fa-solid fa-moon text-amber-300"></i>
+                    <span id="themeLabel" class="hidden md:inline">Sötét mód</span>
+                </button>
+
+                <!-- Export / Import gyorsgombok (csak bejelentkezve aktívak) -->
+                <div id="headerDataActions" class="hidden flex items-center gap-2">
+                    <button type="button" onclick="exportData('json')" title="Mentés JSON fájlba"
+                        class="px-3 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-200 text-xs sm:text-sm font-medium border border-slate-600/60 transition flex items-center gap-1.5 cursor-pointer">
+                        <i class="fa-solid fa-download text-emerald-400"></i>
+                        <span class="hidden lg:inline">JSON</span>
+                    </button>
+                    <button type="button" onclick="exportData('csv')" title="Mentés Excel/CSV fájlba"
+                        class="px-3 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-200 text-xs sm:text-sm font-medium border border-slate-600/60 transition flex items-center gap-1.5 cursor-pointer">
+                        <i class="fa-solid fa-file-csv text-cyan-400"></i>
+                        <span class="hidden lg:inline">CSV</span>
+                    </button>
+                    <label title="Adatok visszatöltése JSON fájlból"
+                        class="px-3 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-200 text-xs sm:text-sm font-medium border border-slate-600/60 transition flex items-center gap-1.5 cursor-pointer">
+                        <i class="fa-solid fa-upload text-amber-400"></i>
+                        <span class="hidden lg:inline">Import</span>
+                        <input type="file" id="importInput" accept=".json" class="hidden" onchange="importData(event)">
+                    </label>
+                </div>
+
+                <!-- Bejelentkezett felhasználó adatai + Kijelentkezés -->
+                <div id="userProfileBar"
+                    class="hidden flex items-center gap-2.5 pl-2 ml-1 border-l border-slate-700/80">
+                    <div class="flex items-center gap-2">
+                        <img id="userAvatar" src="" alt="Profilkép"
+                            class="w-8 h-8 rounded-full border border-emerald-400/60 object-cover hidden">
+                        <div id="userAvatarFallback"
+                            class="w-8 h-8 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 flex items-center justify-center text-xs font-bold">
+                            <i class="fa-solid fa-user"></i>
+                        </div>
+                        <span id="userDisplayName"
+                            class="text-xs sm:text-sm font-semibold text-slate-100 max-w-[130px] truncate hidden sm:inline"></span>
+                    </div>
+                    <button type="button" onclick="handleSignOut()" title="Kijelentkezés"
+                        class="px-3 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 border border-rose-500/30 text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 cursor-pointer">
+                        <i class="fa-solid fa-right-from-bracket"></i>
+                        <span class="hidden sm:inline">Kijelentkezés</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- 1. Betöltő állapot hitelesítés ellenőrzése közben -->
+    <div id="authLoadingView" class="flex-grow flex items-center justify-center px-4 py-16">
+        <div class="text-center space-y-3">
+            <div
+                class="w-12 h-12 rounded-2xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto text-2xl animate-pulse">
+                <i class="fa-solid fa-circle-notch fa-spin"></i>
+            </div>
+            <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Fiók és szinkronizáció ellenőrzése...</p>
+        </div>
+    </div>
+
+    <!-- 2. Bejelentkező képernyő (ha nincs bejelentkezve) -->
+    <section id="loginView" class="hidden flex-grow flex items-center justify-center px-4 py-12">
+        <div
+            class="max-w-md w-full bg-white dark:bg-slate-900 rounded-3xl shadow-xl border border-slate-200/80 dark:border-slate-800 p-7 sm:p-9 text-center space-y-6">
+            <div
+                class="w-16 h-16 rounded-2xl bg-gradient-to-br from-emerald-400 to-cyan-500 flex items-center justify-center mx-auto shadow-lg shadow-emerald-500/25 text-slate-900">
+                <svg class="w-9 h-9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <ellipse cx="12" cy="12" rx="10" ry="4.5" transform="rotate(-18 12 12)" />
+                    <ellipse cx="12" cy="11.5" rx="6" ry="2.2" transform="rotate(-18 12 11.5)" />
+                    <path d="M4 17c2 1.5 5 2 8 1" stroke-dasharray="2 2" />
+                </svg>
+            </div>
+
+            <div class="space-y-2">
+                <h2 class="text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight">
+                    Üdv a Callahan Naplóban!
+                </h2>
+                <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                    Jelentkezz be a Google-fiókoddal, hogy minden eszközödről biztonságosan elérhesd és valós időben
+                    szinkronizálhasd az Ultimate Frisbee Callahan pontjaidat és statisztikáidat.
+                </p>
+            </div>
+
+            <div
+                class="bg-slate-50 dark:bg-slate-800/60 rounded-2xl p-4 text-left space-y-2.5 border border-slate-200/70 dark:border-slate-700/60 text-xs text-slate-600 dark:text-slate-300">
+                <div class="flex items-center gap-2.5">
+                    <i class="fa-solid fa-cloud-arrow-up text-emerald-500 text-sm"></i>
+                    <span>Automatikus felhőmentés telefonon és számítógépen</span>
+                </div>
+                <div class="flex items-center gap-2.5">
+                    <i class="fa-solid fa-chart-simple text-cyan-500 text-sm"></i>
+                    <span>Azonnali verseny és edzés statisztikák</span>
+                </div>
+                <div class="flex items-center gap-2.5">
+                    <i class="fa-solid fa-award text-amber-500 text-sm"></i>
+                    <span>Kedvenc Callahan kitüntetés és privát gyűjtemény</span>
+                </div>
+            </div>
+
+            <button type="button" id="googleSignInBtn" onclick="handleGoogleSignIn()"
+                class="w-full rounded-2xl bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 font-bold py-3.5 px-5 shadow-md transition flex items-center justify-center gap-3 cursor-pointer active:scale-[0.99]">
+                <!-- Google színes G logó SVG -->
+                <svg class="w-5 h-5" viewBox="0 0 24 24">
+                    <path fill="#4285F4"
+                        d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z" />
+                    <path fill="#34A853"
+                        d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z" />
+                    <path fill="#FBBC05"
+                        d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z" />
+                    <path fill="#EA4335"
+                        d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z" />
+                </svg>
+                <span>Bejelentkezés Google-fiókkal</span>
+            </button>
+        </div>
+    </section>
+
+    <!-- 3. Fő alkalmazás tartalom (csak bejelentkezés után látható) -->
+    <main id="appMainView"
+        class="hidden flex-grow max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-8">
+
+        <!-- Opcionális sáv: Korábbi helyi (localStorage) adatok átmentése a felhőbe -->
+        <div id="localMigrationBanner"
+            class="hidden bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div class="flex items-start gap-3">
+                <div
+                    class="w-10 h-10 rounded-xl bg-amber-100 dark:bg-amber-900/60 text-amber-600 dark:text-amber-300 flex items-center justify-center text-lg shrink-0 mt-0.5">
+                    <i class="fa-solid fa-cloud-arrow-up"></i>
+                </div>
+                <div>
+                    <h3 class="text-sm font-bold text-slate-900 dark:text-white">Korábban helyben mentett bejegyzéseket
+                        találtunk</h3>
+                    <p id="localMigrationText" class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-0.5">
+                        Szeretnéd feltölteni a korábban ebben a böngészőben rögzített Callahan pontokat a felhőfiókodba?
+                    </p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0 self-end sm:self-center">
+                <button type="button" onclick="dismissLocalMigration()"
+                    class="px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-amber-100/70 dark:hover:bg-amber-900/40 transition cursor-pointer">
+                    Elrejtés
+                </button>
+                <button type="button" onclick="migrateLocalDataToCloud()"
+                    class="px-4 py-2 rounded-xl text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white shadow-sm transition cursor-pointer">
+                    Feltöltés a felhőbe
+                </button>
+            </div>
+        </div>
+
+        <!-- Statisztikai összesítő kártyák -->
+        <section aria-label="Statisztikák" class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
+            <!-- Összes Callahan -->
+            <div
+                class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200/80 dark:border-slate-800 relative overflow-hidden group hover:shadow-md transition">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400">Összes Callahan</p>
+                        <p id="statTotal"
+                            class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white mt-1">0</p>
+                    </div>
+                    <div
+                        class="w-11 h-11 rounded-2xl bg-slate-900 dark:bg-slate-800 text-emerald-400 flex items-center justify-center text-lg shadow-inner">
+                        <i class="fa-solid fa-trophy"></i>
+                    </div>
+                </div>
+                <div class="mt-3 text-xs text-slate-400 dark:text-slate-500 flex items-center gap-1">
+                    <span class="inline-block w-2 h-2 rounded-full bg-emerald-500"></span> Karrier összesítés
+                </div>
+            </div>
+
+            <!-- Versenyen szerzett -->
+            <div
+                class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200/80 dark:border-slate-800 relative overflow-hidden group hover:shadow-md transition">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400">Versenyen</p>
+                        <p id="statTournament"
+                            class="text-2xl sm:text-3xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-1">0
+                        </p>
+                    </div>
+                    <div
+                        class="w-11 h-11 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-lg border border-emerald-100 dark:border-emerald-900/60">
+                        <i class="fa-solid fa-medal"></i>
+                    </div>
+                </div>
+                <div class="mt-3 text-xs text-slate-500 dark:text-slate-400" id="statTournamentPct">0% az összesből
+                </div>
+            </div>
+
+            <!-- Edzésen szerzett -->
+            <div
+                class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200/80 dark:border-slate-800 relative overflow-hidden group hover:shadow-md transition">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400">Edzésen</p>
+                        <p id="statPractice"
+                            class="text-2xl sm:text-3xl font-extrabold text-cyan-600 dark:text-cyan-400 mt-1">0</p>
+                    </div>
+                    <div
+                        class="w-11 h-11 rounded-2xl bg-cyan-50 dark:bg-cyan-950/60 text-cyan-600 dark:text-cyan-400 flex items-center justify-center text-lg border border-cyan-100 dark:border-cyan-900/60">
+                        <i class="fa-solid fa-stopwatch"></i>
+                    </div>
+                </div>
+                <div class="mt-3 text-xs text-slate-500 dark:text-slate-400" id="statPracticePct">0% az összesből</div>
+            </div>
+
+            <!-- Legsikeresebb év -->
+            <div
+                class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200/80 dark:border-slate-800 relative overflow-hidden group hover:shadow-md transition">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400">Legsikeresebb év
+                        </p>
+                        <p id="statBestYear"
+                            class="text-2xl sm:text-3xl font-extrabold text-amber-600 dark:text-amber-400 mt-1">-</p>
+                    </div>
+                    <div
+                        class="w-11 h-11 rounded-2xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center text-lg border border-amber-100 dark:border-amber-900/60">
+                        <i class="fa-solid fa-fire"></i>
+                    </div>
+                </div>
+                <div class="mt-3 text-xs text-slate-500 dark:text-slate-400" id="statBestYearCount">Még nincs rögzített
+                    pont</div>
+            </div>
+        </section>
+
+        <!-- Kiemelt Kedvenc Callahan bemutató sáv (közvetlenül a statisztikák alatt) -->
+        <section id="favoriteSpotlightSection" aria-label="Kedvenc Callahan kiemelés" class="hidden">
+            <!-- Dinamikusan töltődik fel a kedvenc Callahan adatai alapján -->
+        </section>
+
+        <!-- Kétoszlopos elrendezés: Bal oldalon űrlap, Jobb oldalon lista és szűrők -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+
+            <!-- 1. Új Callahan rögzítése / Szerkesztése űrlap -->
+            <section
+                class="lg:col-span-5 bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200/80 dark:border-slate-800 p-5 sm:p-6 lg:sticky lg:top-24">
+                <div class="flex items-center justify-between mb-5">
+                    <h2 id="formTitle"
+                        class="text-lg sm:text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                        <span
+                            class="w-8 h-8 rounded-xl bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-400 flex items-center justify-center text-sm">
+                            <i class="fa-solid fa-plus"></i>
+                        </span>
+                        Új Callahan rögzítése
+                    </h2>
+                    <button type="button" id="cancelEditBtn" onclick="resetForm()"
+                        class="hidden text-xs font-semibold text-slate-500 dark:text-slate-300 hover:text-slate-800 dark:hover:text-white bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 px-3 py-1.5 rounded-lg transition cursor-pointer">
+                        Mégse
+                    </button>
+                </div>
+
+                <form id="callahanForm" class="space-y-4" onsubmit="handleFormSubmit(event)">
+                    <input type="hidden" id="editId" value="">
+
+                    <!-- Év megadása -->
+                    <div>
+                        <label for="yearInput"
+                            class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5">
+                            Év <span class="text-rose-500">*</span>
+                        </label>
+                        <div class="relative">
+                            <input type="number" id="yearInput" min="1968" max="2100" value="2026" required
+                                class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/80 px-4 py-2.5 text-slate-900 dark:text-white font-semibold focus:bg-white dark:focus:bg-slate-800 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none transition">
+                            <div
+                                class="absolute inset-y-0 right-3 flex items-center pointer-events-none text-slate-400">
+                                <i class="fa-regular fa-calendar"></i>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Esemény típusa választó (Verseny / Edzés) -->
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5">
+                            Hol történt? <span class="text-rose-500">*</span>
+                        </label>
+                        <div class="grid grid-cols-2 gap-3">
+                            <label class="cursor-pointer">
+                                <input type="radio" name="eventType" value="verseny" checked
+                                    onchange="toggleEventFields()" class="peer sr-only">
+                                <div
+                                    class="rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/50 p-3 text-center transition-all peer-checked:border-emerald-500 peer-checked:bg-emerald-50/70 dark:peer-checked:bg-emerald-950/50 peer-checked:text-emerald-900 dark:peer-checked:text-emerald-300 hover:bg-slate-100 dark:hover:bg-slate-800">
+                                    <i
+                                        class="fa-solid fa-trophy text-lg mb-1 block text-emerald-600 dark:text-emerald-400"></i>
+                                    <span class="text-sm font-bold block">Verseny</span>
+                                </div>
+                            </label>
+                            <label class="cursor-pointer">
+                                <input type="radio" name="eventType" value="edzes" onchange="toggleEventFields()"
+                                    class="peer sr-only">
+                                <div
+                                    class="rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/50 p-3 text-center transition-all peer-checked:border-cyan-500 peer-checked:bg-cyan-50/70 dark:peer-checked:bg-cyan-950/50 peer-checked:text-cyan-900 dark:peer-checked:text-cyan-300 hover:bg-slate-100 dark:hover:bg-slate-800">
+                                    <i
+                                        class="fa-solid fa-dumbbell text-lg mb-1 block text-cyan-600 dark:text-cyan-400"></i>
+                                    <span class="text-sm font-bold block">Edzés</span>
+                                </div>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Verseny specifikus mezők (Feltételes megjelenítés) -->
+                    <div id="tournamentFields"
+                        class="space-y-4 pt-1 border-t border-slate-100 dark:border-slate-800 transition-all duration-200">
+                        <div>
+                            <label for="tournamentInput"
+                                class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5">
+                                Verseny neve <span class="text-rose-500">*</span>
+                            </label>
+                            <input type="text" id="tournamentInput"
+                                class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/80 px-4 py-2.5 text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-800 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none transition">
+                        </div>
+
+                        <div>
+                            <label for="opponentInput"
+                                class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5">
+                                Ellenfél csapata <span class="text-rose-500">*</span>
+                            </label>
+                            <input type="text" id="opponentInput"
+                                class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/80 px-4 py-2.5 text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-800 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none transition">
+                        </div>
+                    </div>
+
+                    <!-- Edzés specifikus mezők (Kötelező csapatnév) -->
+                    <div id="practiceFields"
+                        class="hidden space-y-4 pt-1 border-t border-slate-100 dark:border-slate-800 transition-all duration-200">
+                        <div>
+                            <label for="teamInput"
+                                class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5">
+                                Csapat neve <span class="text-rose-500">*</span>
+                            </label>
+                            <input type="text" id="teamInput"
+                                class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/80 px-4 py-2.5 text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-800 focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20 outline-none transition">
+                        </div>
+                    </div>
+
+                    <!-- Opcionális megjegyzés -->
+                    <div>
+                        <label for="noteInput"
+                            class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5">
+                            Megjegyzés / Leírás <span class="text-xs font-normal text-slate-400">(opcionális)</span>
+                        </label>
+                        <textarea id="noteInput" rows="2"
+                            class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/80 px-4 py-2.5 text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-800 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none transition resize-none"></textarea>
+                    </div>
+
+                    <!-- Rögzítés gomb -->
+                    <button type="submit" id="submitBtn"
+                        class="w-full rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 active:scale-[0.99] text-white font-bold py-3 px-5 shadow-md shadow-emerald-600/20 transition flex items-center justify-center gap-2 cursor-pointer">
+                        <i class="fa-solid fa-check"></i>
+                        <span id="submitBtnText">Callahan rögzítése</span>
+                    </button>
+                </form>
+            </section>
+
+            <!-- 2. Rögzített Callahanek listája és szűrők -->
+            <section class="lg:col-span-7 space-y-5">
+
+                <!-- Szűrő sáv -->
+                <div
+                    class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h2 class="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                            <i class="fa-solid fa-list-check text-emerald-600 dark:text-emerald-400"></i>
+                            Rögzített Callahanek
+                            <span id="filteredCountBadge"
+                                class="text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 px-2.5 py-0.5 rounded-full">0</span>
+                        </h2>
+
+                        <!-- Típus gyors-szűrő fülek -->
+                        <div
+                            class="inline-flex flex-wrap rounded-xl bg-slate-100 dark:bg-slate-800 p-1 text-xs font-semibold gap-0.5">
+                            <button type="button" onclick="setTypeFilter('mind')" id="filter-mind"
+                                class="filter-tab px-3 py-1.5 rounded-lg bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm transition cursor-pointer">Mind</button>
+                            <button type="button" onclick="setTypeFilter('verseny')" id="filter-verseny"
+                                class="filter-tab px-3 py-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition cursor-pointer">Verseny</button>
+                            <button type="button" onclick="setTypeFilter('edzes')" id="filter-edzes"
+                                class="filter-tab px-3 py-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition cursor-pointer">Edzés</button>
+                            <button type="button" onclick="setTypeFilter('kedvenc')" id="filter-kedvenc"
+                                class="filter-tab px-3 py-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:text-amber-600 dark:hover:text-amber-400 transition cursor-pointer flex items-center gap-1">
+                                <i class="fa-solid fa-award text-amber-500"></i> Kedvenc
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Kereső és Év szűrő -->
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+                        <div class="sm:col-span-2">
+                            <label for="searchInput"
+                                class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                                Keresés
+                            </label>
+                            <div class="relative">
+                                <i
+                                    class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                                <input type="text" id="searchInput" oninput="renderList()"
+                                    class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/80 pl-9 pr-4 py-2 text-sm text-slate-800 dark:text-white focus:bg-white dark:focus:bg-slate-800 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none transition">
+                            </div>
+                        </div>
+                        <div>
+                            <label for="yearFilter"
+                                class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                                Év szűrése
+                            </label>
+                            <select id="yearFilter" onchange="renderList()"
+                                class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/80 px-3 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-800 focus:border-emerald-500 outline-none transition cursor-pointer">
+                                <option value="mind">Minden év</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Elemek listája -->
+                <div id="callahanList" class="space-y-3">
+                    <!-- Ide töltődnek be dinamikusan a kártyák -->
+                </div>
+
+            </section>
+        </div>
+    </main>
+
+    <!-- Lábléc -->
+    <footer class="bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 mt-12 py-6">
+        <div
+            class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500 dark:text-slate-400">
+            <p>Spirit of the Game &bull; Ultimate Frisbee Callahan Nyilvántartó</p>
+            <p id="footerUserInfo" class="text-slate-400 dark:text-slate-500"></p>
+        </div>
+    </footer>
+
+    <!-- Értesítés / Toast (Visszavonás gombbal törlés esetén) -->
+    <div id="toastContainer"
+        class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- Saját Megerősítő Modál (alert/confirm helyett) -->
+    <div id="confirmModal"
+        class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+        <div
+            class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-100 dark:border-slate-800">
+            <div class="flex items-center gap-3 text-amber-600 dark:text-amber-400 mb-3">
+                <div
+                    class="w-10 h-10 rounded-full bg-amber-100 dark:bg-amber-950 flex items-center justify-center text-lg shrink-0">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                </div>
+                <h3 id="modalTitle" class="text-lg font-bold text-slate-900 dark:text-white">Megerősítés</h3>
+            </div>
+            <p id="modalMessage" class="text-sm text-slate-600 dark:text-slate-300 mb-6">Biztosan végrehajtod ezt a
+                műveletet?</p>
+            <div class="flex justify-end gap-3">
+                <button type="button" onclick="closeModal()"
+                    class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer">
+                    Mégse
+                </button>
+                <button type="button" id="modalConfirmBtn"
+                    class="px-4 py-2 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition cursor-pointer">
+                    Igen, folytatom
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Külső ./firebase.js modul és Alkalmazás Logika -->
+    <script type="module">
+        import {
+            auth,
+            loginWithGoogle,
+            logoutUser,
+            onAuthStateChanged,
+            getUserCallahansRef,
+            addDoc,
+            updateDoc,
+            deleteDoc,
+            doc,
+            onSnapshot,
+            query,
+            orderBy
+        } from './src/firebase.js';
+
+        // --- Sötét mód (Dark Mode) kezelése ---
+        function updateThemeUI() {
+            const isDark = document.documentElement.classList.contains('dark');
+            const icon = document.getElementById('themeIcon');
+            const label = document.getElementById('themeLabel');
+            if (!icon || !label) return;
+
+            if (isDark) {
+                icon.className = 'fa-solid fa-sun text-amber-300';
+                label.textContent = 'Világos mód';
+            } else {
+                icon.className = 'fa-solid fa-moon text-indigo-300';
+                label.textContent = 'Sötét mód';
+            }
+        }
+
+        window.toggleDarkMode = function () {
+            try {
+                const htmlEl = document.documentElement;
+                const willBeDark = !htmlEl.classList.contains('dark');
+                htmlEl.classList.toggle('dark', willBeDark);
+                localStorage.setItem('callahan_theme', willBeDark ? 'dark' : 'light');
+                updateThemeUI();
+            } catch (err) {
+                console.error('Témaváltási hiba:', err);
+            }
+        };
+
+        // --- Alkalmazás állapot ---
+        const LEGACY_LOCAL_STORAGE_KEY = 'ultimate_callahan_records_v1';
+        let currentUser = null;
+        let unsubscribeSnapshot = null;
+        let records = [];
+        let currentTypeFilter = 'mind';
+        let lastDeletedRecord = null;
+
+        // --- Szinkronizációs állapotjelző ---
+        function setSyncStatus(state, text) {
+            const badge = document.getElementById('syncStatusBadge');
+            const dot = document.getElementById('syncStatusDot');
+            const label = document.getElementById('syncStatusText');
+            if (!badge || !dot || !label) return;
+
+            label.textContent = text;
+            if (state === 'syncing') {
+                dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping';
+                badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-800/90 border border-amber-500/40 text-amber-300';
+            } else if (state === 'error') {
+                dot.className = 'w-1.5 h-1.5 rounded-full bg-rose-400';
+                badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-800/90 border border-rose-500/40 text-rose-300';
+            } else {
+                dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400';
+                badge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-800/90 border border-slate-600/60 text-emerald-300';
+            }
+        }
+
+        // --- Hitelesítés figyelése a ./firebase.js modulon keresztül ---
+        function initAuth() {
+            try {
+                onAuthStateChanged(auth, (user) => {
+                    currentUser = user;
+                    document.getElementById('authLoadingView').classList.add('hidden');
+
+                    if (user) {
+                        showAuthenticatedUI(user);
+                        subscribeToUserCallahans(user.uid);
+                        checkLegacyLocalData();
+                    } else {
+                        if (unsubscribeSnapshot) {
+                            unsubscribeSnapshot();
+                            unsubscribeSnapshot = null;
+                        }
+                        records = [];
+                        showUnauthenticatedUI();
+                    }
+                }, (error) => {
+                    console.error('Auth állapot figyelési hiba:', error);
+                    document.getElementById('authLoadingView').classList.add('hidden');
+                    showUnauthenticatedUI();
+                });
+            } catch (err) {
+                console.error('Auth inicializálási hiba:', err);
+                document.getElementById('authLoadingView').classList.add('hidden');
+                showUnauthenticatedUI();
+            }
+        }
+
+        window.handleGoogleSignIn = async function () {
+            const btn = document.getElementById('googleSignInBtn');
+            btn.disabled = true;
+            btn.classList.add('opacity-70');
+            try {
+                await loginWithGoogle();
+                showToast('Sikeres Google bejelentkezés!', 'success');
+            } catch (error) {
+                console.error('Google bejelentkezési hiba:', error);
+                if (error && error.code === 'auth/popup-closed-by-user') {
+                    showToast('A bejelentkezési ablak bezárult.', 'error');
+                } else {
+                    showToast('Nem sikerült a Google bejelentkezés.', 'error');
+                }
+            } finally {
+                btn.disabled = false;
+                btn.classList.remove('opacity-70');
+            }
+        };
+
+        window.handleSignOut = async function () {
+            try {
+                await logoutUser();
+                resetForm();
+                showToast('Sikeresen kijelentkeztél.', 'success');
+            } catch (error) {
+                console.error('Kijelentkezési hiba:', error);
+                showToast('Hiba történt kijelentkezés közben.', 'error');
+            }
+        };
+
+        function showAuthenticatedUI(user) {
+            document.getElementById('loginView').classList.add('hidden');
+            document.getElementById('appMainView').classList.remove('hidden');
+            document.getElementById('headerDataActions').classList.remove('hidden');
+            document.getElementById('userProfileBar').classList.remove('hidden');
+            document.getElementById('syncStatusBadge').classList.remove('hidden');
+
+            const name = user.displayName || user.email || 'Játékos';
+            document.getElementById('userDisplayName').textContent = name;
+            document.getElementById('footerUserInfo').textContent = `Bejelentkezve: ${user.email || name}`;
+
+            const avatarImg = document.getElementById('userAvatar');
+            const avatarFallback = document.getElementById('userAvatarFallback');
+            if (user.photoURL) {
+                avatarImg.src = user.photoURL;
+                avatarImg.classList.remove('hidden');
+                avatarFallback.classList.add('hidden');
+            } else {
+                avatarImg.classList.add('hidden');
+                avatarFallback.classList.remove('hidden');
+            }
+        }
+
+        function showUnauthenticatedUI() {
+            document.getElementById('appMainView').classList.add('hidden');
+            document.getElementById('headerDataActions').classList.add('hidden');
+            document.getElementById('userProfileBar').classList.add('hidden');
+            document.getElementById('syncStatusBadge').classList.add('hidden');
+            document.getElementById('footerUserInfo').textContent = '';
+            document.getElementById('loginView').classList.remove('hidden');
+        }
+
+        // --- Valós idejű Firestore szinkronizáció: users/{uid}/callahans ---
+        function subscribeToUserCallahans(uid) {
+            if (unsubscribeSnapshot) {
+                unsubscribeSnapshot();
+            }
+            setSyncStatus('syncing', 'Betöltés...');
+
+            try {
+                const callahansRef = getUserCallahansRef(uid);
+                const callahansQuery = query(callahansRef, orderBy('year', 'desc'));
+
+                unsubscribeSnapshot = onSnapshot(
+                    callahansQuery,
+                    (snapshot) => {
+                        records = snapshot.docs.map(docSnap => ({
+                            id: docSnap.id,
+                            ...docSnap.data()
+                        }));
+                        setSyncStatus('synced', 'Szinkronizálva');
+                        updateAll();
+                    },
+                    (error) => {
+                        console.error('Firestore figyelési hiba:', error);
+                        setSyncStatus('error', 'Szinkronizálási hiba');
+                        showToast('Nem sikerült betölteni az adatokat.', 'error');
+                    }
+                );
+            } catch (err) {
+                console.error('Feliratkozási hiba:', err);
+                setSyncStatus('error', 'Szinkronizálási hiba');
+            }
+        }
+
+        // --- Korábbi helyi adatok átmentése a felhőbe ---
+        function checkLegacyLocalData() {
+            try {
+                const raw = localStorage.getItem(LEGACY_LOCAL_STORAGE_KEY);
+                const dismissed = localStorage.getItem('callahan_migration_dismissed');
+                if (!raw || dismissed === 'true') return;
+
+                const parsed = JSON.parse(raw);
+                if (Array.isArray(parsed) && parsed.length > 0) {
+                    document.getElementById('localMigrationText').textContent =
+                        `Ebben a böngészőben ${parsed.length} db korábban rögzített Callahan található. Szeretnéd átmásolni őket a Google-fiókodba?`;
+                    document.getElementById('localMigrationBanner').classList.remove('hidden');
+                }
+            } catch (e) {
+                console.error('Helyi adatok ellenőrzési hibája:', e);
+            }
+        }
+
+        window.dismissLocalMigration = function () {
+            try {
+                localStorage.setItem('callahan_migration_dismissed', 'true');
+            } catch (e) {
+                console.error('Elrejtés mentési hiba:', e);
+            }
+            document.getElementById('localMigrationBanner').classList.add('hidden');
+        };
+
+        window.migrateLocalDataToCloud = async function () {
+            if (!currentUser) return;
+
+            try {
+                const raw = localStorage.getItem(LEGACY_LOCAL_STORAGE_KEY);
+                if (!raw) return;
+                const localItems = JSON.parse(raw);
+                if (!Array.isArray(localItems) || localItems.length === 0) return;
+
+                setSyncStatus('syncing', 'Feltöltés...');
+                const colRef = getUserCallahansRef(currentUser.uid);
+
+                for (const item of localItems) {
+                    const isPractice = item.type === 'edzes' || item.type === 'training';
+                    await addDoc(colRef, {
+                        year: Number(item.year) || 2026,
+                        type: isPractice ? 'edzes' : 'verseny',
+                        tournament: !isPractice ? (item.tournament || '') : '',
+                        opponent: !isPractice ? (item.opponent || '') : '',
+                        team: isPractice ? (item.team || '') : '',
+                        note: item.note || '',
+                        isFavorite: false,
+                        createdAt: item.createdAt || Date.now()
+                    });
+                }
+
+                localStorage.removeItem(LEGACY_LOCAL_STORAGE_KEY);
+                document.getElementById('localMigrationBanner').classList.add('hidden');
+                setSyncStatus('synced', 'Szinkronizálva');
+                showToast(`${localItems.length} Callahan sikeresen átmentve a felhőbe!`, 'success');
+            } catch (err) {
+                console.error('Migrációs hiba:', err);
+                setSyncStatus('error', 'Hiba');
+                showToast('Nem sikerült feltölteni a helyi adatokat.', 'error');
+            }
+        };
+
+        // --- Űrlap kezelése (Hozzáadás és Szerkesztés Firestore-ba) ---
+        window.toggleEventFields = function () {
+            const eventType = document.querySelector('input[name="eventType"]:checked').value;
+            const tournamentFields = document.getElementById('tournamentFields');
+            const practiceFields = document.getElementById('practiceFields');
+            const tournamentInput = document.getElementById('tournamentInput');
+            const opponentInput = document.getElementById('opponentInput');
+            const teamInput = document.getElementById('teamInput');
+
+            if (eventType === 'verseny') {
+                tournamentFields.classList.remove('hidden');
+                practiceFields.classList.add('hidden');
+                tournamentInput.required = true;
+                opponentInput.required = true;
+                teamInput.required = false;
+            } else {
+                tournamentFields.classList.add('hidden');
+                practiceFields.classList.remove('hidden');
+                tournamentInput.required = false;
+                opponentInput.required = false;
+                teamInput.required = true;
+            }
+        };
+
+        window.handleFormSubmit = async function (e) {
+            e.preventDefault();
+            if (!currentUser) return;
+
+            const editId = document.getElementById('editId').value;
+            const year = parseInt(document.getElementById('yearInput').value, 10);
+            const type = document.querySelector('input[name="eventType"]:checked').value;
+            const tournament = type === 'verseny' ? document.getElementById('tournamentInput').value.trim() : '';
+            const opponent = type === 'verseny' ? document.getElementById('opponentInput').value.trim() : '';
+            const team = type === 'edzes' ? document.getElementById('teamInput').value.trim() : '';
+            const note = document.getElementById('noteInput').value.trim();
+
+            if (!year || year < 1968 || year > 2100) {
+                showToast('Kérlek adj meg egy érvényes évszámot!', 'error');
+                return;
+            }
+
+            if (type === 'verseny' && (!tournament || !opponent)) {
+                showToast('Verseny esetén a verseny neve és az ellenfél is kötelező!', 'error');
+                return;
+            }
+
+            if (type === 'edzes' && !team) {
+                showToast('Edzés esetén a csapat neve kötelező!', 'error');
+                return;
+            }
+
+            const submitBtn = document.getElementById('submitBtn');
+            submitBtn.disabled = true;
+            setSyncStatus('syncing', 'Mentés...');
+
+            try {
+                if (editId) {
+                    const docRef = doc(getUserCallahansRef(currentUser.uid), editId);
+                    await updateDoc(docRef, {
+                        year,
+                        type,
+                        tournament,
+                        opponent,
+                        team,
+                        note
+                    });
+                    showToast('Callahan sikeresen frissítve!', 'success');
+                } else {
+                    const colRef = getUserCallahansRef(currentUser.uid);
+                    await addDoc(colRef, {
+                        year,
+                        type,
+                        tournament,
+                        opponent,
+                        team,
+                        note,
+                        isFavorite: false,
+                        createdAt: Date.now()
+                    });
+                    showToast('Új Callahan rögzítve a felhőbe! Szép elkapás!', 'success');
+                }
+
+                resetForm();
+                setSyncStatus('synced', 'Szinkronizálva');
+            } catch (error) {
+                console.error('Firestore mentési hiba:', error);
+                setSyncStatus('error', 'Mentési hiba');
+                showToast('Hiba történt a mentés során.', 'error');
+            } finally {
+                submitBtn.disabled = false;
+            }
+        };
+
+        window.editRecord = function (id) {
+            const rec = records.find(r => r.id === id);
+            if (!rec) return;
+
+            const normalizedType = (rec.type === 'edzes' || rec.type === 'training') ? 'edzes' : 'verseny';
+
+            document.getElementById('editId').value = rec.id;
+            document.getElementById('yearInput').value = rec.year;
+
+            const radio = document.querySelector(`input[name="eventType"][value="${normalizedType}"]`);
+            if (radio) radio.checked = true;
+            toggleEventFields();
+
+            document.getElementById('tournamentInput').value = rec.tournament || '';
+            document.getElementById('opponentInput').value = rec.opponent || '';
+            document.getElementById('teamInput').value = rec.team || '';
+            document.getElementById('noteInput').value = rec.note || '';
+
+            document.getElementById('formTitle').innerHTML = `
+                <span class="w-8 h-8 rounded-xl bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-400 flex items-center justify-center text-sm">
+                    <i class="fa-solid fa-pen"></i>
+                </span>
+                Callahan szerkesztése
+            `;
+            document.getElementById('submitBtnText').textContent = 'Módosítások mentése';
+            document.getElementById('cancelEditBtn').classList.remove('hidden');
+
+            document.getElementById('callahanForm').scrollIntoView({behavior: 'smooth', block: 'center'});
+        };
+
+        window.resetForm = function () {
+            document.getElementById('callahanForm').reset();
+            document.getElementById('editId').value = '';
+            document.getElementById('yearInput').value = 2026;
+            document.querySelector('input[name="eventType"][value="verseny"]').checked = true;
+            toggleEventFields();
+
+            document.getElementById('formTitle').innerHTML = `
+                <span class="w-8 h-8 rounded-xl bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-400 flex items-center justify-center text-sm">
+                    <i class="fa-solid fa-plus"></i>
+                </span>
+                Új Callahan rögzítése
+            `;
+            document.getElementById('submitBtnText').textContent = 'Callahan rögzítése';
+            document.getElementById('cancelEditBtn').classList.add('hidden');
+        };
+
+        // --- Törlés és Visszavonás Firestore-ban ---
+        window.deleteRecord = async function (id) {
+            if (!currentUser) return;
+            const rec = records.find(r => r.id === id);
+            if (!rec) return;
+
+            lastDeletedRecord = {...rec};
+            setSyncStatus('syncing', 'Törlés...');
+
+            try {
+                const docRef = doc(getUserCallahansRef(currentUser.uid), id);
+                await deleteDoc(docRef);
+
+                if (document.getElementById('editId').value === id) {
+                    resetForm();
+                }
+
+                setSyncStatus('synced', 'Szinkronizálva');
+                showToast('Callahan törölve.', 'undo');
+            } catch (error) {
+                console.error('Törlési hiba:', error);
+                setSyncStatus('error', 'Törlési hiba');
+                showToast('Nem sikerült törölni a bejegyzést.', 'error');
+            }
+        };
+
+        window.undoDelete = async function () {
+            if (!lastDeletedRecord || !currentUser) return;
+
+            const toRestore = {...lastDeletedRecord};
+            lastDeletedRecord = null;
+            setSyncStatus('syncing', 'Visszaállítás...');
+
+            try {
+                const hasExistingFav = records.some(r => r.isFavorite);
+                const colRef = getUserCallahansRef(currentUser.uid);
+                await addDoc(colRef, {
+                    year: toRestore.year,
+                    type: toRestore.type,
+                    tournament: toRestore.tournament || '',
+                    opponent: toRestore.opponent || '',
+                    team: toRestore.team || '',
+                    note: toRestore.note || '',
+                    isFavorite: !hasExistingFav && Boolean(toRestore.isFavorite),
+                    createdAt: toRestore.createdAt || Date.now()
+                });
+                setSyncStatus('synced', 'Szinkronizálva');
+                showToast('Törlés visszavonva!', 'success');
+            } catch (error) {
+                console.error('Visszaállítási hiba:', error);
+                setSyncStatus('error', 'Hiba');
+                showToast('Nem sikerült visszaállítani a bejegyzést.', 'error');
+            }
+        };
+
+        // --- Kizárólag 1 kedvenc Callahan kezelése (Kitüntetés) ---
+        window.toggleFavorite = async function (id) {
+            if (!currentUser) return;
+            const targetRec = records.find(r => r.id === id);
+            if (!targetRec) return;
+
+            const willBeFavorite = !Boolean(targetRec.isFavorite);
+            setSyncStatus('syncing', 'Frissítés...');
+
+            try {
+                const colRef = getUserCallahansRef(currentUser.uid);
+
+                if (willBeFavorite) {
+                    const previousFavorites = records.filter(r => r.isFavorite && r.id !== id);
+                    for (const prev of previousFavorites) {
+                        await updateDoc(doc(colRef, prev.id), {isFavorite: false});
+                    }
+                    await updateDoc(doc(colRef, id), {isFavorite: true});
+                    showToast('Kitüntetett kedvenc Callahan beállítva!', 'success');
+                } else {
+                    await updateDoc(doc(colRef, id), {isFavorite: false});
+                    showToast('Kedvenc jelölés eltávolítva.', 'success');
+                }
+
+                setSyncStatus('synced', 'Szinkronizálva');
+            } catch (error) {
+                console.error('Kedvenc frissítési hiba:', error);
+                setSyncStatus('error', 'Hiba');
+                showToast('Nem sikerült frissíteni a kedvenc jelölést.', 'error');
+            }
+        };
+
+        // --- Szűrés és Megjelenítés ---
+        window.setTypeFilter = function (type) {
+            currentTypeFilter = type;
+            document.querySelectorAll('.filter-tab').forEach(btn => {
+                btn.classList.remove('bg-white', 'dark:bg-slate-700', 'text-slate-900', 'dark:text-white', 'shadow-sm');
+                btn.classList.add('text-slate-600', 'dark:text-slate-300');
+            });
+            const activeBtn = document.getElementById(`filter-${type}`);
+            if (activeBtn) {
+                activeBtn.classList.add('bg-white', 'dark:bg-slate-700', 'text-slate-900', 'dark:text-white', 'shadow-sm');
+                activeBtn.classList.remove('text-slate-600', 'dark:text-slate-300');
+            }
+            renderList();
+        };
+
+        function updateAll() {
+            updateStats();
+            renderFavoriteSpotlight();
+            populateYearFilter();
+            renderList();
+        }
+
+        function renderFavoriteSpotlight() {
+            const container = document.getElementById('favoriteSpotlightSection');
+            if (!container) return;
+
+            if (records.length === 0) {
+                container.classList.add('hidden');
+                container.innerHTML = '';
+                return;
+            }
+
+            container.classList.remove('hidden');
+            const fav = records.find(r => Boolean(r.isFavorite));
+
+            if (!fav) {
+                container.innerHTML = `
+                    <div class="bg-white/80 dark:bg-slate-900/80 rounded-2xl border border-dashed border-amber-300/80 dark:border-amber-700/60 px-5 py-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-500 dark:text-amber-400 flex items-center justify-center text-lg shrink-0 border border-amber-200/70 dark:border-amber-800/60">
+                                <i class="fa-regular fa-star"></i>
+                            </div>
+                            <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 font-medium">
+                                Még nincs kedvenc Callahan kiválasztva — jelölj meg egyet csillaggal az alábbi listából, hogy itt kiemelve jelenjen meg!
+                            </p>
+                        </div>
+                    </div>
+                `;
+                return;
+            }
+
+            const isTournament = fav.type === 'verseny' || fav.type === 'tournament';
+            const practiceTeam = (fav.team || '').trim();
+
+            const typePillHtml = isTournament
+                ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-100/90 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 border border-emerald-300/70 dark:border-emerald-800/70">
+                     <i class="fa-solid fa-trophy text-[11px]"></i> Verseny
+                   </span>`
+                : `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-cyan-100/90 dark:bg-cyan-950/80 text-cyan-800 dark:text-cyan-300 border border-cyan-300/70 dark:border-cyan-800/70">
+                     <i class="fa-solid fa-dumbbell text-[11px]"></i> Edzés
+                   </span>`;
+
+            const headlineHtml = isTournament
+                ? `${escapeHtml(fav.tournament)} <span class="text-amber-700/70 dark:text-amber-400/70 font-normal mx-1">— vs.</span> <span class="text-emerald-700 dark:text-emerald-400">${escapeHtml(fav.opponent)}</span>`
+                : `Csapatedzés${practiceTeam ? ` <span class="text-amber-700/70 dark:text-amber-400/70 font-normal mx-1">—</span> <span class="text-cyan-700 dark:text-cyan-400">${escapeHtml(practiceTeam)}</span>` : ''}`;
+
+            const noteHtml = fav.note
+                ? `<p class="mt-3 text-sm text-slate-700 dark:text-slate-200 bg-white/80 dark:bg-slate-900/70 rounded-xl px-4 py-2.5 border border-amber-200/80 dark:border-amber-800/50 flex items-start gap-2.5">
+                     <i class="fa-solid fa-quote-left text-amber-400 dark:text-amber-500 text-xs mt-1 shrink-0"></i>
+                     <span>${escapeHtml(fav.note)}</span>
+                   </p>`
+                : '';
+
+            container.innerHTML = `
+                <div class="bg-gradient-to-r from-amber-50 via-yellow-50/90 to-amber-100/70 dark:from-amber-950/50 dark:via-slate-900 dark:to-amber-950/30 rounded-3xl p-5 sm:p-6 shadow-lg shadow-amber-500/10 border-2 border-amber-400/90 dark:border-amber-500/70 relative overflow-hidden">
+                    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                        <div class="flex items-start gap-4">
+                            <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-br from-amber-400 via-yellow-400 to-amber-500 text-slate-950 flex items-center justify-center text-xl sm:text-2xl shadow-md shadow-amber-500/30 shrink-0 border border-amber-200">
+                                <i class="fa-solid fa-trophy"></i>
+                            </div>
+                            <div class="space-y-2">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wider bg-amber-500/20 dark:bg-amber-400/20 text-amber-900 dark:text-amber-200 border border-amber-400/60">
+                                        <i class="fa-solid fa-star text-amber-500 dark:text-amber-300"></i>
+                                        Kedvenc Callahan &bull; Kiemelt emlék
+                                    </span>
+                                    <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-extrabold bg-slate-900 dark:bg-slate-800 text-amber-300 border border-amber-500/30">
+                                        ${fav.year}
+                                    </span>
+                                    ${typePillHtml}
+                                </div>
+                                <h2 class="text-lg sm:text-2xl font-extrabold text-slate-900 dark:text-white leading-snug">
+                                    ${headlineHtml}
+                                </h2>
+                            </div>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-2 shrink-0 self-end md:self-center">
+                            <button type="button" onclick="editRecord('${fav.id}')"
+                                class="px-3.5 py-2 rounded-xl text-xs font-bold bg-white/90 dark:bg-slate-800 hover:bg-white dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 border border-amber-300/80 dark:border-slate-700 shadow-xs transition flex items-center gap-1.5 cursor-pointer">
+                                <i class="fa-solid fa-pen-to-square text-amber-600 dark:text-amber-400"></i>
+                                <span>Szerkesztés</span>
+                            </button>
+                            <button type="button" onclick="toggleFavorite('${fav.id}')"
+                                class="px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-500/15 hover:bg-amber-500/25 dark:bg-amber-500/20 dark:hover:bg-amber-500/30 text-amber-900 dark:text-amber-200 border border-amber-400/60 transition flex items-center gap-1.5 cursor-pointer">
+                                <i class="fa-solid fa-star-half-stroke text-amber-600 dark:text-amber-300"></i>
+                                <span>Kiemelés levétele</span>
+                            </button>
+                        </div>
+                    </div>
+                    ${noteHtml}
+                </div>
+            `;
+        }
+
+        function updateStats() {
+            const total = records.length;
+            const tournaments = records.filter(r => r.type === 'verseny' || r.type === 'tournament').length;
+            const practices = records.filter(r => r.type === 'edzes' || r.type === 'training').length;
+
+            document.getElementById('statTotal').textContent = total;
+            document.getElementById('statTournament').textContent = tournaments;
+            document.getElementById('statPractice').textContent = practices;
+
+            const tPct = total > 0 ? Math.round((tournaments / total) * 100) : 0;
+            const pPct = total > 0 ? Math.round((practices / total) * 100) : 0;
+
+            document.getElementById('statTournamentPct').textContent = `${tPct}% az összesből`;
+            document.getElementById('statPracticePct').textContent = `${pPct}% az összesből`;
+
+            if (total === 0) {
+                document.getElementById('statBestYear').textContent = '-';
+                document.getElementById('statBestYearCount').textContent = 'Még nincs rögzített pont';
+            } else {
+                const yearCounts = {};
+                records.forEach(r => {
+                    yearCounts[r.year] = (yearCounts[r.year] || 0) + 1;
+                });
+
+                let bestYear = null;
+                let maxCount = 0;
+                Object.keys(yearCounts).sort((a, b) => b - a).forEach(yr => {
+                    if (yearCounts[yr] > maxCount) {
+                        maxCount = yearCounts[yr];
+                        bestYear = yr;
+                    }
+                });
+
+                document.getElementById('statBestYear').textContent = bestYear;
+                document.getElementById('statBestYearCount').textContent = `${maxCount} Callahan ebben az évben`;
+            }
+        }
+
+        function populateYearFilter() {
+            const yearSelect = document.getElementById('yearFilter');
+            const currentSelection = yearSelect.value;
+            const uniqueYears = [...new Set(records.map(r => r.year))].sort((a, b) => b - a);
+
+            yearSelect.innerHTML = '<option value="mind">Minden év</option>';
+            uniqueYears.forEach(yr => {
+                const opt = document.createElement('option');
+                opt.value = yr;
+                opt.textContent = `${yr}`;
+                yearSelect.appendChild(opt);
+            });
+
+            if (uniqueYears.includes(Number(currentSelection))) {
+                yearSelect.value = currentSelection;
+            }
+        }
+
+        window.renderList = function () {
+            const listContainer = document.getElementById('callahanList');
+            const searchQuery = document.getElementById('searchInput').value.toLowerCase().trim();
+            const selectedYear = document.getElementById('yearFilter').value;
+
+            const sorted = [...records].sort((a, b) => {
+                if (b.year !== a.year) return b.year - a.year;
+                return (b.createdAt || 0) - (a.createdAt || 0);
+            });
+
+            const filtered = sorted.filter(item => {
+                const itemType = (item.type === 'edzes' || item.type === 'training') ? 'edzes' : 'verseny';
+                if (currentTypeFilter === 'kedvenc' && !item.isFavorite) return false;
+                if (currentTypeFilter !== 'mind' && currentTypeFilter !== 'kedvenc' && itemType !== currentTypeFilter) return false;
+                if (selectedYear !== 'mind' && String(item.year) !== selectedYear) return false;
+                if (searchQuery) {
+                    const haystack = `${item.year} ${item.tournament || ''} ${item.opponent || ''} ${item.team || ''} ${item.note || ''}`.toLowerCase();
+                    if (!haystack.includes(searchQuery)) return false;
+                }
+                return true;
+            });
+
+            document.getElementById('filteredCountBadge').textContent = filtered.length;
+
+            if (filtered.length === 0) {
+                listContainer.innerHTML = `
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-10 text-center">
+                        <div class="w-14 h-14 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mx-auto mb-3 text-2xl">
+                            <i class="fa-solid fa-compact-disc"></i>
+                        </div>
+                        <h3 class="text-base font-bold text-slate-800 dark:text-slate-100">Nincs megjeleníthető Callahan</h3>
+                        <p class="text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-sm mx-auto">
+                            ${records.length === 0
+                        ? 'Még nem rögzítettél egyetlen Callahan pontot sem. Használd a bal oldali űrlapot az első hozzáadásához!'
+                        : 'A megadott szűrési feltételeknek egyetlen bejegyzés sem felel meg.'}
+                        </p>
+                    </div>
+                `;
+                return;
+            }
+
+            listContainer.innerHTML = filtered.map(item => {
+                const isTournament = item.type === 'verseny' || item.type === 'tournament';
+                const isFav = Boolean(item.isFavorite);
+
+                const badgeHtml = isTournament
+                    ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/70">
+                         <i class="fa-solid fa-trophy text-[11px]"></i> Verseny
+                       </span>`
+                    : `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-cyan-50 dark:bg-cyan-950/70 text-cyan-700 dark:text-cyan-300 border border-cyan-200/80 dark:border-cyan-800/70">
+                         <i class="fa-solid fa-dumbbell text-[11px]"></i> Edzés
+                       </span>`;
+
+                const awardBadgeHtml = isFav
+                    ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-extrabold bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 text-slate-950 shadow-sm shadow-amber-500/25 border border-amber-300">
+                         <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="currentColor">
+                             <path d="M12 2L14.8 8.2L21.5 9L16.5 13.6L17.8 20.3L12 17L6.2 20.3L7.5 13.6L2.5 9L9.2 8.2L12 2Z"/>
+                         </svg>
+                         Kedvenc Callahan
+                       </span>`
+                    : '';
+
+                const practiceTeam = (item.team || '').trim();
+                const titleHtml = isTournament
+                    ? `<h3 class="text-base sm:text-lg font-bold text-slate-900 dark:text-white leading-snug">
+                         ${escapeHtml(item.tournament)}
+                         <span class="text-slate-400 dark:text-slate-500 font-normal mx-1.5">vs</span>
+                         <span class="text-emerald-700 dark:text-emerald-400">${escapeHtml(item.opponent)}</span>
+                       </h3>`
+                    : `<h3 class="text-base sm:text-lg font-bold text-slate-800 dark:text-slate-100 leading-snug">
+                         ${practiceTeam ? `Csapatedzés &bull; <span class="text-cyan-700 dark:text-cyan-400">${escapeHtml(practiceTeam)}</span>` : 'Csapatedzés'}
+                       </h3>`;
+
+                const noteHtml = item.note
+                    ? `<p class="mt-2.5 text-sm text-slate-600 dark:text-slate-300 bg-slate-50/90 dark:bg-slate-800/70 rounded-xl px-3.5 py-2 border border-slate-100 dark:border-slate-700/70 flex items-start gap-2">
+                         <i class="fa-solid fa-quote-left text-slate-300 dark:text-slate-600 text-xs mt-1"></i>
+                         <span>${escapeHtml(item.note)}</span>
+                       </p>`
+                    : '';
+
+                const cardClasses = isFav
+                    ? 'bg-gradient-to-br from-amber-50/90 via-white to-yellow-50/50 dark:from-amber-950/35 dark:via-slate-900 dark:to-slate-900 rounded-2xl p-4 sm:p-5 shadow-md shadow-amber-500/10 border-2 border-amber-400/90 dark:border-amber-500/70 transition group relative'
+                    : 'bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200/80 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 transition group relative';
+
+                const favBtnClasses = isFav
+                    ? 'p-2 rounded-xl text-amber-500 bg-amber-100/80 dark:bg-amber-950/80 hover:bg-amber-200/80 dark:hover:bg-amber-900/70 transition cursor-pointer'
+                    : 'p-2 rounded-xl text-slate-400 hover:text-amber-500 dark:hover:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/60 transition cursor-pointer';
+
+                return `
+                    <article class="${cardClasses}">
+                        <div class="flex items-start justify-between gap-3">
+                            <div class="space-y-1.5">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-extrabold ${isFav ? 'bg-amber-950 text-amber-200 dark:bg-amber-500/20 dark:text-amber-200 border border-amber-500/30' : 'bg-slate-900 dark:bg-slate-800 text-white'} tracking-wide">
+                                        ${item.year}
+                                    </span>
+                                    ${badgeHtml}
+                                    ${awardBadgeHtml}
+                                </div>
+                                ${titleHtml}
+                            </div>
+
+                            <!-- Műveleti gombok -->
+                            <div class="flex items-center gap-1 shrink-0">
+                                <button type="button" onclick="toggleFavorite('${item.id}')" title="${isFav ? 'Kedvenc jelölés levétele' : 'Megjelölés kedvencnek (kitüntetés)'}"
+                                    class="${favBtnClasses}">
+                                    <i class="${isFav ? 'fa-solid' : 'fa-regular'} fa-star"></i>
+                                </button>
+                                <button type="button" onclick="editRecord('${item.id}')" title="Szerkesztés"
+                                    class="p-2 rounded-xl text-slate-400 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/60 transition cursor-pointer">
+                                    <i class="fa-solid fa-pen-to-square"></i>
+                                </button>
+                                <button type="button" onclick="deleteRecord('${item.id}')" title="Törlés"
+                                    class="p-2 rounded-xl text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/60 transition cursor-pointer">
+                                    <i class="fa-solid fa-trash-can"></i>
+                                </button>
+                            </div>
+                        </div>
+                        ${noteHtml}
+                    </article>
+                `;
+            }).join('');
+        };
+
+        // --- Export / Import (Firestore kollekcióval) ---
+        window.exportData = function (format) {
+            if (records.length === 0) {
+                showToast('Nincs exportálható adat!', 'error');
+                return;
+            }
+
+            let content = '';
+            let mimeType = '';
+            let filename = `callahan-naplo-${new Date().toISOString().slice(0, 10)}`;
+
+            if (format === 'json') {
+                const exportPayload = records.map(({year, type, tournament, opponent, team, note, isFavorite, createdAt}) => ({
+                    year,
+                    type,
+                    tournament: tournament || '',
+                    opponent: opponent || '',
+                    team: team || '',
+                    note: note || '',
+                    isFavorite: Boolean(isFavorite),
+                    createdAt: createdAt || Date.now()
+                }));
+                content = JSON.stringify(exportPayload, null, 2);
+                mimeType = 'application/json;charset=utf-8;';
+                filename += '.json';
+            } else {
+                const headers = ['Év', 'Típus', 'Verseny', 'Ellenfél', 'Csapat', 'Kedvenc', 'Megjegyzés'];
+                const rows = records.map(r => [
+                    r.year,
+                    (r.type === 'verseny' || r.type === 'tournament') ? 'Verseny' : 'Edzés',
+                    `"${(r.tournament || '').replace(/"/g, '""')}"`,
+                    `"${(r.opponent || '').replace(/"/g, '""')}"`,
+                    `"${(r.team || '').replace(/"/g, '""')}"`,
+                    r.isFavorite ? 'Igen' : 'Nem',
+                    `"${(r.note || '').replace(/"/g, '""')}"`
+                ].join(';'));
+                content = '\uFEFF' + [headers.join(';'), ...rows].join('\n');
+                mimeType = 'text/csv;charset=utf-8;';
+                filename += '.csv';
+            }
+
+            const blob = new Blob([content], {type: mimeType});
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.setAttribute('download', filename);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+
+            showToast(`Sikeres ${format.toUpperCase()} exportálás!`, 'success');
+        };
+
+        window.importData = function (event) {
+            const file = event.target.files[0];
+            if (!file || !currentUser) return;
+
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                try {
+                    const imported = JSON.parse(e.target.result);
+                    const validItems = imported.filter(item => item && typeof item.year === 'number' && (item.type === 'verseny' || item.type === 'edzes' || item.type === 'tournament' || item.type === 'training'));
+                    if (validItems.length === 0) {
+                        showToast('A fájl nem tartalmaz érvényes Callahan adatokat.', 'error');
+                        return;
+                    }
+
+                    openModal(
+                        'Adatok importálása a felhőbe',
+                        `A fájl ${validItems.length} db bejegyzést tartalmaz. Hozzáadjuk őket a felhőben tárolt listádhoz?`,
+                        async () => {
+                            if (!currentUser) return;
+                            setSyncStatus('syncing', 'Importálás...');
+                            try {
+                                const colRef = getUserCallahansRef(currentUser.uid);
+                                let hasExistingFav = records.some(r => r.isFavorite);
+                                for (const item of validItems) {
+                                    const isPractice = item.type === 'edzes' || item.type === 'training';
+                                    const assignFav = !hasExistingFav && Boolean(item.isFavorite);
+                                    if (assignFav) hasExistingFav = true;
+
+                                    await addDoc(colRef, {
+                                        year: item.year,
+                                        type: isPractice ? 'edzes' : 'verseny',
+                                        tournament: !isPractice ? (item.tournament || '') : '',
+                                        opponent: !isPractice ? (item.opponent || '') : '',
+                                        team: isPractice ? (item.team || '') : '',
+                                        note: item.note || '',
+                                        isFavorite: assignFav,
+                                        createdAt: item.createdAt || Date.now()
+                                    });
+                                }
+                                setSyncStatus('synced', 'Szinkronizálva');
+                                showToast(`${validItems.length} Callahan sikeresen feltöltve!`, 'success');
+                            } catch (err) {
+                                console.error('Import mentési hiba:', err);
+                                setSyncStatus('error', 'Hiba');
+                                showToast('Hiba történt a felhőbe való importáláskor.', 'error');
+                            }
+                        },
+                        'Feltöltés a listához'
+                    );
+                } catch (err) {
+                    showToast('Hibás JSON fájl! Nem sikerült beolvasni.', 'error');
+                } finally {
+                    event.target.value = '';
+                }
+            };
+            reader.readAsText(file);
+        };
+
+        // --- Segédfüggvények (XSS védelem, Toast, Modál) ---
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+
+            let bgClass = 'bg-slate-900 text-white border-slate-700';
+            let iconHtml = '<i class="fa-solid fa-circle-check text-emerald-400"></i>';
+
+            if (type === 'error') {
+                bgClass = 'bg-rose-950 text-white border-rose-800';
+                iconHtml = '<i class="fa-solid fa-circle-exclamation text-rose-400"></i>';
+            } else if (type === 'undo') {
+                bgClass = 'bg-slate-900 text-white border-slate-700';
+                iconHtml = '<i class="fa-solid fa-trash-can text-amber-400"></i>';
+            }
+
+            toast.className = `pointer-events-auto flex items-center justify-between gap-3 px-4 py-3 rounded-2xl shadow-xl border ${bgClass} text-sm font-medium transition-all duration-300 transform translate-y-2 opacity-0`;
+
+            toast.innerHTML = `
+                <div class="flex items-center gap-2.5">
+                    ${iconHtml}
+                    <span>${escapeHtml(message)}</span>
+                </div>
+                ${type === 'undo' ? `<button type="button" onclick="undoDelete(); this.parentElement.remove();" class="text-xs font-bold uppercase tracking-wider text-emerald-400 hover:text-emerald-300 bg-emerald-500/10 px-2.5 py-1 rounded-lg cursor-pointer">Visszavonás</button>` : ''}
+            `;
+
+            container.appendChild(toast);
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                if (toast.parentElement) {
+                    toast.classList.add('opacity-0', 'translate-y-2');
+                    setTimeout(() => toast.remove(), 300);
+                }
+            }, type === 'undo' ? 6000 : 3500);
+        }
+
+        let modalCallback = null;
+        function openModal(title, message, onConfirm, confirmText = 'Igen') {
+            document.getElementById('modalTitle').textContent = title;
+            document.getElementById('modalMessage').textContent = message;
+            const confirmBtn = document.getElementById('modalConfirmBtn');
+            confirmBtn.textContent = confirmText;
+
+            modalCallback = onConfirm;
+            confirmBtn.onclick = () => {
+                if (modalCallback) modalCallback();
+                closeModal();
+            };
+
+            const modal = document.getElementById('confirmModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        window.closeModal = function () {
+            const modal = document.getElementById('confirmModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            modalCallback = null;
+        };
+
+        // --- Indítás ---
+        window.addEventListener('DOMContentLoaded', () => {
+            updateThemeUI();
+            toggleEventFields();
+            initAuth();
+        });
+    </script>
+    <script type="module" src="/src/main.js"></script>
+</body>
+
+</html>
